@@ -12,11 +12,11 @@ On 15 September, Group A has booked the room from **09:00 to 10:00** and needs a
 
 Staff want to see which booking is in effect and when the room will be ready for the next group without having to compare the log with their messages each time.
 
-## Phân công công việc cho 4 thành viên
+## Task Allocation for Four Members
 
-| Thành viên | Sub-problem (làm trong code) | Thành phần trong `booking.py` | Phần viết báo cáo |
+| Member | Coding sub-problems | Components in `booking.py` | Report sections |
 | --- | --- | --- | --- |
-| 1 | 1. Receive request<br>2. Record status | `Booking`, các hằng số trạng thái, `request()`, `add_confirmed()` | Mục 1: Bảng thành viên<br>Mục 2: Problem Definition<br>Mục 5.1–5.2: Data model, trạng thái |
-| 2 | 3. Compute occupied time<br>4. Check conflicts | `Booking.occupied`, `overlap()`, `_conflicts()` | Mục 3: Decomposition<br>Mục 4: Pattern Recognition, timeline |
-| 3 | 5. Handle pending moves | `request_move()`, `_what_if_pool()`, `_evaluate()`, `decide_move()` | Mục 5.3: Quy tắc R1–R6<br>Mục 6: Flowchart thuật toán và user flow chart |
-| 4 | 6. Reply and update board | `ready_time()`, `free_until()`, `next_free()`, `_offer()`, `board()` | Mục 7: Application<br>Mục 8: Conclusion<br>Phụ lục<br>Ghép file cuối |
+| 1 | 1. Receive request<br>2. Record status | `Booking`, status constants, `request()`, `add_confirmed()` | Section 1: Team members<br>Section 2: Problem Definition<br>Sections 5.1–5.2: Data model, statuses |
+| 2 | 3. Compute occupied time<br>4. Check conflicts | `Booking.occupied`, `overlap()`, `_conflicts()` | Section 3: Decomposition<br>Section 4: Pattern Recognition, timeline |
+| 3 | 5. Handle pending moves | `request_move()`, `_what_if_pool()`, `_evaluate()`, `decide_move()` | Section 5.3: Rules R1–R6<br>Section 6: Algorithm flowchart and user flowchart |
+| 4 | 6. Reply and update board | `ready_time()`, `free_until()`, `next_free()`, `_offer()`, `board()` | Section 7: Application<br>Section 8: Conclusion<br>Appendix<br>Final report assembly |
