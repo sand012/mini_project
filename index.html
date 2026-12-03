@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Staff workspace for managing one group study room: bookings, check-in, checkout, and cleanup.">
+  <title>StudyRoom · Group Study Room Management</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/staff.css">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <header class="app-header"><div class="page header-inner">
+    <div class="brand"><span class="brand-icon" aria-hidden="true">▣</span><div><h1>StudyRoom</h1><p>Group Study Room Management</p></div></div>
+    <div class="staff-label">Staff workspace<span id="live-clock"></span></div>
+  </div></header>
+  <main class="page">
+    <section class="scenario" aria-labelledby="scenario-title"><div><p class="eyebrow">LIBRARY SCENARIO · 15 SEPTEMBER 2026</p><h2 id="scenario-title">One room, two groups, one pending move</h2><p><strong>Group A</strong> booked 09:00–10:00 and needs 10 minutes to put away the projector. A request to move to 10:30 is awaiting confirmation. <strong>Group B</strong> wants to book 10:00–10:30.</p><p>Staff need to see which booking is in effect and when the room will be ready, without comparing the log with separate messages.</p></div><button id="open-scenario" class="button secondary">View 15 September</button></section>
+    <section class="room-status" aria-labelledby="room-name">
+      <div><p class="eyebrow" id="status-time">ROOM STATUS AT SELECTED TIME</p><h2 id="room-name">Group study room</h2><p id="room-detail">Loading room status…</p><p id="ready-summary"></p></div>
+      <div class="room-state-side"><span id="room-state" class="badge">Loading</span><div id="room-action"></div></div>
+    </section>
+    <div id="app-notice" class="notice" role="status" aria-live="polite" hidden></div>
+    <div class="toolbar"><div><h2>Room schedule</h2><p>Monday–Saturday · 07:00–17:00 · Including cleanup</p><p id="time-mode"></p></div><div class="date-controls"><button id="today" class="button secondary" type="button">Use current time</button><label for="date-input">Management date<input id="date-input" type="date" required></label><label for="check-time">Processing time<input id="check-time" type="time" required step="60"></label></div></div>
+    <div class="workspace">
+      <section class="card schedule-card" aria-labelledby="grid-heading">
+        <div class="card-heading"><div><h3 id="grid-heading">Daily availability</h3><p id="grid-summary"></p></div></div>
+        <div class="legend"><span><i class="legend-reserved"></i>Confirmed</span><span><i class="legend-active"></i>In use</span><span><i class="legend-cleaning"></i>Cleanup / reserved</span><span><i class="legend-free"></i>Free</span></div>
+        <div class="grid-scroll"><div class="slot-head"><span>Time interval</span><span>Booking in effect</span><span>Notes</span></div><div id="availability-grid-rows"></div></div>
+        <p class="help">Select a free time block to fill in booking times. Cleanup is specific to each group.</p>
+      </section>
+      <aside class="side-column">
+        <section class="card" aria-labelledby="create-title"><div class="card-heading"><div><p class="eyebrow">STAFF BOOKING</p><h3 id="create-title">Create a booking</h3></div></div>
+          <form id="booking-form">
+            <label for="req-group">Group name<input id="req-group" name="group" required maxlength="100" placeholder="Enter group name"></label>
+            <label for="req-student-id">Representative student ID<input id="req-student-id" name="studentId" required maxlength="50" placeholder="Enter student ID"></label>
+            <div class="form-two"><label for="req-start">Start<input id="req-start" type="time" min="07:00" max="16:59" step="60" required></label><label for="req-end">End<input id="req-end" type="time" min="07:01" max="17:00" step="60" required></label></div>
+            <label for="req-cleanup">Cleanup time (minutes)<input id="req-cleanup" type="number" min="0" max="600" step="1" value="0" required></label>
+            <label for="req-note">Notes <span class="optional">(optional)</span><textarea id="req-note" rows="2" maxlength="500" placeholder="e.g. Put away the projector"></textarea></label>
+            <div id="form-preview-banner" class="preview" aria-live="polite"></div>
+            <button id="submit-booking" class="button primary full" type="submit">Confirm booking</button>
+          </form>
+        </section>
+        <section class="card" aria-labelledby="pending-title"><div class="card-heading"><h3 id="pending-title">Requests awaiting a decision</h3><span id="queue-count" class="count">0</span></div><div id="pending-list"></div></section>
+      </aside>
+    </div>
+    <section class="card booking-list" aria-labelledby="bookings-title"><div class="card-heading list-heading"><div><h3 id="bookings-title">Booking log</h3><p id="booking-count"></p></div><div class="list-filters"><label for="booking-search" class="sr-only">Search group or student ID</label><input id="booking-search" type="search" placeholder="Search group / student ID"><label for="status-filter" class="sr-only">Filter by status</label><select id="status-filter"><option value="current">Current bookings</option><option value="all">All bookings & history</option><option value="CONFIRMED">Confirmed</option><option value="ACTIVE">In use</option><option value="CLEANING">Cleaning</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option></select></div></div>
+      <div class="table-scroll"><table><thead><tr><th>Group / student</th><th>Booked time</th><th>Cleanup</th><th>Status</th><th>Actions</th></tr></thead><tbody id="bookings-tbody"></tbody></table></div>
+    </section>
+    <footer><p id="workspace-storage-note">Schedules are saved in this browser. Export a backup to keep your booking log.</p><div><button id="export-data" class="button secondary">Export backup</button><label for="import-data" class="button secondary import-label">Import backup</label><input id="import-data" type="file" accept="application/json" class="sr-only"></div></footer>
+  </main>
+  <dialog id="action-dialog" aria-labelledby="dialog-title"><form id="action-form"><div class="dialog-heading"><h2 id="dialog-title"></h2><button id="dialog-close" class="icon-button" type="button" aria-label="Close">×</button></div><p id="dialog-description"></p><label id="cancel-reason-wrap" for="cancel-reason" hidden>Cancellation / decline reason<textarea id="cancel-reason" rows="3" maxlength="500"></textarea></label><p id="dialog-error" class="error-text" role="alert" hidden></p><div class="dialog-actions"><button id="dialog-back" type="button" class="button secondary">Back</button><button id="dialog-confirm" type="submit" class="button primary">Confirm</button></div></form></dialog>
+  <dialog id="history-dialog" aria-labelledby="history-title"><div class="dialog-heading"><h2 id="history-title">Booking details</h2><button id="history-close" class="icon-button" aria-label="Close details">×</button></div><div id="history-content"></div></dialog>
+  <script type="module" src="/src/app.js"></script>
+</body>
+</html>

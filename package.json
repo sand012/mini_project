@@ -1,0 +1,13 @@
+{
+  "name": "studyroom-scheduler",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "start": "node scripts/serve.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": { "tailwindcss": "3.4.17", "@tailwindcss/forms": "0.5.10" }
+}
