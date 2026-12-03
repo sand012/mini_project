@@ -113,7 +113,19 @@ class Room:
             req.status = CONFIRMED
         else:
             req.status = REJECTED
+        self.recheck_conflicts()
         return req
+
+    def recheck_conflicts(self):
+        """Step 5, R4: re-run R4 for every CONFLICT request, in id order.
+        No overlap left -> CONFIRMED; still overlapping -> refresh the
+        'busy until' note. A request confirmed here blocks later ones."""
+        for b in [x for x in self.bookings if x.status == CONFLICT]:
+            hit = self.blockers(b.occupied)
+            if hit:
+                b.note = "room busy until " + f(max(h.occupied[1] for h in hit))
+            else:
+                b.status, b.note = CONFIRMED, ""
 
     def free_until(self, x) -> int:
         """Step 6, R5: earliest time >= x not inside any CONFIRMED occupied

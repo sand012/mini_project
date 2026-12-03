@@ -45,6 +45,17 @@ class TestBooking(unittest.TestCase):
         self.assertEqual(a.status, CONFIRMED)
         self.assertEqual(f(r.ready_time(t("09:30"))), "10:10")
 
+    def test_approve_move_confirms_conflicting_b(self):
+        r, a, mv = setup()
+        r.decide_move(mv.id, True)
+        self.assertEqual(r.get(3).status, CONFIRMED)
+
+    def test_reject_move_keeps_b_conflict(self):
+        r, a, mv = setup()
+        r.decide_move(mv.id, False)
+        self.assertEqual(r.get(3).status, CONFLICT)
+        self.assertEqual(r.get(3).note, "room busy until 10:10")
+
     def test_chained_bookings_with_buffer(self):
         r = Room()
         r.request("A", "09:00", "10:00", buffer=10)
