@@ -1,3 +1,4 @@
+
 # Member 1 — Problem Abstraction, Booking Record, and Status Model
 
 This section covers the first two steps of the group study room workflow:
@@ -8,12 +9,12 @@ in `src/booking.py`.
 
 ## 1. Team Members and Responsibilities
 
-| Member | Main responsibility | Workflow steps / report parts |
-|---|---|---|
+| Member   | Main responsibility                                                                                                                                           | Workflow steps / report parts                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Member 1 | Receive requests, define the booking record, maintain booking status, and implement `Booking`, the status constants, `request()`, and `add_confirmed()` | Steps 1–2; Section 2 (Problem Definition); Sections 5.1–5.2 (data model and states) |
-| Member 2 | Compute occupied time and check conflicts; implement `Booking.occupied`, `overlap()`, and `_conflicts()` | Section 3 (Decomposition); Section 4 (Pattern Recognition and timeline) |
-| Member 3 | Handle pending moves; implement `request_move()`, `_what_if_pool()`, `_evaluate()`, and `decide_move()` | Section 5.3 (Rules R1–R6); Section 6 (Flowcharts) |
-| Member 4 | Reply and update the board; implement `ready_time()`, `free_until()`, `next_free()`, `_offer()`, and `board()` | Sections 7–8 (Application and Conclusion); Appendix; final report assembly |
+| Member 2 | Compute occupied time and check conflicts; implement `Booking.occupied`, `overlap()`, and `_conflicts()`                                                | Section 3 (Decomposition); Section 4 (Pattern Recognition and timeline)               |
+| Member 3 | Handle pending moves; implement `request_move()`, `_what_if_pool()`, `_evaluate()`, and `decide_move()`                                               | Section 5.3 (Rules R1–R6); Section 6 (Flowcharts)                                    |
+| Member 4 | Reply and update the board; implement `ready_time()`, `free_until()`, `next_free()`, `_offer()`, and `board()`                                      | Sections 7–8 (Application and Conclusion); Appendix; final report assembly           |
 
 ## 2. Problem Definition
 
@@ -62,14 +63,14 @@ Design a booking record and status model that:
 
 ### 2.4 Inputs and outputs
 
-| Type | Description |
-|---|---|
-| Input | Group name, requested start time, requested end time, optional clean-up time, notes, and an optional reference to a booking being moved |
-| Input | Staff decision to confirm or reject a pending request |
-| Output | A booking record with a unique identifier and a status |
-| Output | The booking currently in effect at a given time |
-| Output | The room-ready time, calculated from the booking end time plus its clean-up time |
-| Output | A conflict or rejection message when a request cannot be confirmed |
+| Type   | Description                                                                                                                             |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Input  | Group name, requested start time, requested end time, optional clean-up time, notes, and an optional reference to a booking being moved |
+| Input  | Staff decision to confirm or reject a pending request                                                                                   |
+| Output | A booking record with a unique identifier and a status                                                                                  |
+| Output | The booking currently in effect at a given time                                                                                         |
+| Output | The room-ready time, calculated from the booking end time plus its clean-up time                                                        |
+| Output | A conflict or rejection message when a request cannot be confirmed                                                                      |
 
 ### 2.5 Scope and assumptions
 
@@ -111,17 +112,17 @@ requests and change their status.
 
 ### 5.1.1 Booking entity
 
-| Field | Type | Meaning |
-|---|---|---|
-| `booking_id` | string | Unique identifier, for example `B001` |
-| `group_name` | string | Name of the group making the request |
-| `start` | datetime | Requested start time |
-| `end` | datetime | Requested end time |
-| `buffer_minutes` | integer | Clean-up time after `end`; `0` when not needed |
-| `status` | string | One of the status constants in Section 5.2 |
-| `note` | string | Free-text note, such as "projector clean-up" |
-| `replaces_id` | string or null | Identifier of the booking that this request intends to move |
-| `created_at` | datetime | Time at which the request was recorded |
+| Field              | Type           | Meaning                                                     |
+| ------------------ | -------------- | ----------------------------------------------------------- |
+| `booking_id`     | string         | Unique identifier, for example `B001`                     |
+| `group_name`     | string         | Name of the group making the request                        |
+| `start`          | datetime       | Requested start time                                        |
+| `end`            | datetime       | Requested end time                                          |
+| `buffer_minutes` | integer        | Clean-up time after `end`; `0` when not needed          |
+| `status`         | string         | One of the status constants in Section 5.2                  |
+| `note`           | string         | Free-text note, such as "projector clean-up"                |
+| `replaces_id`    | string or null | Identifier of the booking that this request intends to move |
+| `created_at`     | datetime       | Time at which the request was recorded                      |
 
 The **effective end** of a booking is `end + buffer_minutes`. This value, not
 `end`, determines when the room becomes ready for the next group. Computing this
@@ -133,10 +134,10 @@ by Member 2.
 `BookingLog` keeps all booking records in one place. Member 1 defines the two
 operations that record and change status:
 
-| Operation | Responsibility | Effect |
-|---|---|---|
-| `request(...)` | Receive a request | Creates a new booking with a unique identifier and status `PENDING`; does not reserve the room |
-| `add_confirmed(booking_id)` | Record staff confirmation | Changes a `PENDING` booking to `CONFIRMED`; rejects any other starting status |
+| Operation                     | Responsibility            | Effect                                                                                           |
+| ----------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------ |
+| `request(...)`              | Receive a request         | Creates a new booking with a unique identifier and status `PENDING`; does not reserve the room |
+| `add_confirmed(booking_id)` | Record staff confirmation | Changes a `PENDING` booking to `CONFIRMED`; rejects any other starting status                |
 
 The operations deliberately keep two concerns separate:
 
@@ -150,11 +151,11 @@ The operations deliberately keep two concerns separate:
 Assuming the moved booking keeps the same one-hour duration, the booking log
 contains the following records:
 
-| Booking | Group | Requested time | Effective end | Status | In effect? |
-|---|---|---|---|---|---|
-| `B001` | Group A | 09:00–10:00 | 10:10 | `CONFIRMED` | Yes |
-| `B002` | Group A | 10:30–11:30 | 11:40 | `PENDING` | No, awaiting confirmation |
-| `B003` | Group B | 10:00–10:30 | 10:30 | `PENDING` | No, conflicts with `B001` clean-up |
+| Booking  | Group   | Requested time | Effective end | Status        | In effect?                           |
+| -------- | ------- | -------------- | ------------- | ------------- | ------------------------------------ |
+| `B001` | Group A | 09:00–10:00   | 10:10         | `CONFIRMED` | Yes                                  |
+| `B002` | Group A | 10:30–11:30   | 11:40         | `PENDING`   | No, awaiting confirmation            |
+| `B003` | Group B | 10:00–10:30   | 10:30         | `PENDING`   | No, conflicts with `B001` clean-up |
 
 With this model, staff can see from one place that Group A's original booking is
 in effect until 10:10, that the move is not yet in effect, and that Group B
@@ -165,27 +166,27 @@ period.
 
 ### 5.2.1 Status constants
 
-| Constant | Meaning |
-|---|---|
-| `PENDING` | Request has been received and recorded but does not reserve the room |
-| `CONFIRMED` | Staff have accepted the request; it is in effect for its time range |
-| `ACTIVE` | The group is currently using the room |
-| `COMPLETED` | Use has finished, including the clean-up buffer |
-| `CANCELLED` | Booking was withdrawn or superseded by a confirmed move |
-| `REJECTED` | Staff refuse a pending request |
+| Constant      | Meaning                                                              |
+| ------------- | -------------------------------------------------------------------- |
+| `PENDING`   | Request has been received and recorded but does not reserve the room |
+| `CONFIRMED` | Staff have accepted the request; it is in effect for its time range  |
+| `ACTIVE`    | The group is currently using the room                                |
+| `COMPLETED` | Use has finished, including the clean-up buffer                      |
+| `CANCELLED` | Booking was withdrawn or superseded by a confirmed move              |
+| `REJECTED`  | Staff refuse a pending request                                       |
 
 `COMPLETED`, `CANCELLED`, and `REJECTED` are final states.
 
 ### 5.2.2 Status definitions and transitions
 
-| Status | Enters this status when | May move to |
-|---|---|---|
-| `PENDING` | `request()` is called | `CONFIRMED`, `REJECTED`, `CANCELLED` |
-| `CONFIRMED` | `add_confirmed()` is called on a pending booking | `ACTIVE`, `CANCELLED` |
-| `ACTIVE` | The confirmed start time is reached or staff check the group in | `COMPLETED`, `CANCELLED` |
-| `COMPLETED` | The effective end time has passed | Final |
-| `CANCELLED` | The requester or staff cancels it, or a replacement booking is confirmed | Final |
-| `REJECTED` | Staff reject a request, for example because of a conflict | Final |
+| Status        | Enters this status when                                                  | May move to                                |
+| ------------- | ------------------------------------------------------------------------ | ------------------------------------------ |
+| `PENDING`   | `request()` is called                                                  | `CONFIRMED`, `REJECTED`, `CANCELLED` |
+| `CONFIRMED` | `add_confirmed()` is called on a pending booking                       | `ACTIVE`, `CANCELLED`                  |
+| `ACTIVE`    | The confirmed start time is reached or staff check the group in          | `COMPLETED`, `CANCELLED`               |
+| `COMPLETED` | The effective end time has passed                                        | Final                                      |
+| `CANCELLED` | The requester or staff cancels it, or a replacement booking is confirmed | Final                                      |
+| `REJECTED`  | Staff reject a request, for example because of a conflict                | Final                                      |
 
 ```mermaid
 stateDiagram-v2
