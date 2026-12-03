@@ -1,4 +1,5 @@
 import unittest
+from datetime import date
 from booking import (Room, overlap, t, f, CONFIRMED, PENDING, CONFLICT,
                      REJECTED, REPLACED, setup)
 
@@ -21,7 +22,7 @@ class TestBooking(unittest.TestCase):
         self.assertIn("10:10", b.note)
 
     def test_b_after_buffer_is_confirmed(self):
-        r = Room()
+        r = Room(date(2026, 9, 15))
         r.request("A", "09:00", "10:00", buffer=10)
         b = r.request("B", "10:10", "10:30")
         self.assertEqual(b.status, CONFIRMED)
@@ -57,10 +58,95 @@ class TestBooking(unittest.TestCase):
         self.assertEqual(r.get(3).note, "room busy until 10:10")
 
     def test_chained_bookings_with_buffer(self):
-        r = Room()
+        r = Room(date(2026, 9, 15))
         r.request("A", "09:00", "10:00", buffer=10)
         r.request("C", "10:10", "11:00", buffer=15)
         self.assertEqual(f(r.ready_time(t("09:30"))), "11:15")
+
+
+
+class TestOperatingRules(unittest.TestCase):
+
+    def setUp(self):
+        self.r = Room(date(2026, 9, 15))
+
+    def test_default_buffer_is_zero(self):
+        a = self.r.request("A", "09:00", "10:00")
+        self.assertEqual(a.buffer, 0)
+
+    def test_no_mandatory_gap(self):
+        self.r.request("A", "09:00", "10:00")
+        b = self.r.request("B", "10:00", "10:30")
+        self.assertEqual(b.status, CONFIRMED)
+
+    def test_custom_buffer(self):
+        self.r.request("A", "09:00", "10:00", buffer=5)
+        b = self.r.request("B", "10:05", "10:30")
+        self.assertEqual(b.status, CONFIRMED)
+
+    def test_opening_boundary(self):
+        b = self.r.request("A", "07:00", "08:00")
+        self.assertEqual(b.status, CONFIRMED)
+
+    def test_before_opening(self):
+        with self.assertRaises(ValueError):
+            self.r.request("A", "06:50", "08:00")
+
+    def test_closing_boundary(self):
+        b = self.r.request("A", "16:00", "17:00")
+        self.assertEqual(b.status, CONFIRMED)
+
+    def test_after_closing(self):
+        with self.assertRaises(ValueError):
+            self.r.request("A", "16:00", "17:30")
+
+    def test_buffer_ends_at_closing(self):
+        b = self.r.request("A", "16:00", "16:50", buffer=10)
+        self.assertEqual(b.status, CONFIRMED)
+
+    def test_buffer_exceeds_closing(self):
+        with self.assertRaises(ValueError):
+            self.r.request("A", "16:00", "17:00", buffer=10)
+
+    def test_negative_buffer(self):
+        with self.assertRaises(ValueError):
+            self.r.request("A", "09:00", "10:00", buffer=-5)
+
+    def test_invalid_interval(self):
+        with self.assertRaises(ValueError):
+            self.r.request("A", "10:00", "09:00")
+
+    def test_saturday_booking(self):
+        r = Room(date(2026, 9, 19))
+        b = r.request("A", "09:00", "10:00")
+        self.assertEqual(b.status, CONFIRMED)
+
+    def test_sunday_booking(self):
+        r = Room(date(2026, 9, 20))
+        with self.assertRaises(ValueError):
+            r.request("A", "09:00", "10:00")
+
+    def test_move_outside_operating_hours(self):
+        a = self.r.request("A", "09:00", "10:00", buffer=10)
+        with self.assertRaises(ValueError):
+            self.r.request_move(a.id, "16:00")
+
+    def test_ready_before_opening(self):
+        self.assertEqual(self.r.ready_time(t("06:00")), t("07:00"))
+
+    def test_ready_at_closing(self):
+        self.assertIsNone(self.r.ready_time(t("17:00")))
+
+    def test_ready_after_closing(self):
+        self.assertIsNone(self.r.ready_time(t("18:00")))
+
+    def test_ready_sunday(self):
+        r = Room(date(2026, 9, 20))
+        self.assertIsNone(r.ready_time(t("09:00")))
+
+    def test_occupied_until_closing(self):
+        self.r.request("A", "16:00", "17:00")
+        self.assertIsNone(self.r.ready_time(t("16:30")))
 
 
 if __name__ == "__main__":

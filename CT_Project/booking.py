@@ -4,9 +4,15 @@ Python 3, standard library only. One room, one day.
 Rules: R1 only CONFIRMED blocks the room; R2 occupied = [start, end+buffer),
 half-open; R3 move requests are PENDING until staff decides; R4 a request
 overlapping a CONFIRMED booking is CONFLICT; R5 ready time and board.
+R6 operating hours: 07:00-17:00, including buffer.
+R7 operating days: Monday-Saturday, closed on Sunday.
 """
 from dataclasses import dataclass
+from datetime import date
 from typing import List, Optional
+
+OPEN_TIME = 7 * 60
+CLOSE_TIME = 17 * 60
 
 # Step 2: status constants
 CONFIRMED, PENDING, CONFLICT, REJECTED, REPLACED = (
@@ -51,9 +57,26 @@ def overlap(a, b) -> bool:
 class Room:
     """One room, one day. Holds the booking list (the single source of truth)."""
 
-    def __init__(self):
+    def __init__(self, booking_date=None):
+        self.date = booking_date or date.today()
         self.bookings: List[Booking] = []
         self._next_id = 1
+
+    def is_open_day(self):
+        return self.date.weekday() != 6
+
+    def validate_booking(self, start, end, buffer=0):
+        if not self.is_open_day():
+            raise ValueError("Room is closed on Sunday")
+
+        if buffer < 0:
+            raise ValueError("Buffer cannot be negative")
+
+        if not OPEN_TIME <= start < end:
+            raise ValueError("Invalid booking time")
+
+        if end + buffer > CLOSE_TIME:
+            raise ValueError("Booking must finish by 17:00")
 
     def get(self, bid: int) -> Booking:
         for b in self.bookings:
@@ -78,6 +101,7 @@ class Room:
     def request(self, group, start, end, buffer=0) -> Booking:
         """Step 1, R4: new request. CONFIRMED if free, else CONFLICT with the
         time the room is busy until."""
+        self.validate_booking(t(start), t(end), buffer)
         span = (t(start), t(end) + buffer)
         hit = self.blockers(span)
         if not hit:
@@ -93,6 +117,7 @@ class Room:
         if old.status != CONFIRMED:
             raise ValueError("only a CONFIRMED booking can be moved")
         s = t(new_start)
+        self.validate_booking(s, s + old.end - old.start, old.buffer)
         return self._add(old.group, new_start, f(s + old.end - old.start),
                          old.buffer, PENDING, replaces=old.id,
                          note="move request for booking %d" % old.id)
@@ -105,6 +130,7 @@ class Room:
         if req.status != PENDING or req.replaces is None:
             raise ValueError("booking %d is not a pending move" % bid)
         if approve:
+            self.validate_booking(req.start, req.end, req.buffer)
             hit = self.blockers(req.occupied, ignore=req.replaces)
             if hit:
                 raise ValueError("cannot approve: overlaps booking %d"
@@ -141,7 +167,11 @@ class Room:
 
     def ready_time(self, now) -> int:
         """Step 6, R5: when the room is ready for the next group."""
-        return self.free_until(now)
+        if not self.is_open_day() or now >= CLOSE_TIME:
+            return None
+
+        ready = self.free_until(max(now, OPEN_TIME))
+        return ready if ready < CLOSE_TIME else None
 
     def board(self, now_str) -> str:
         """Step 6, R3/R5: one status board. In effect, ready time, pending."""
@@ -155,7 +185,11 @@ class Room:
                                               f(b.end), extra))
         if not eff:
             lines.append("  none")
-        lines.append("Ready for next group: " + f(self.ready_time(now)))
+        ready = self.ready_time(now)
+        if ready is None:
+            lines.append("Ready for next group: Closed")
+        else:
+            lines.append("Ready for next group: " + f(ready))
         lines.append("Waiting for staff:")
         waiting = [b for b in self.bookings if b.status in (PENDING, CONFLICT)]
         for b in waiting:
@@ -169,7 +203,7 @@ class Room:
 def setup():
     """The 15 September starting state: A 09:00-10:00 with 10 min buffer, and
     a pending move of A to 10:30 and a request from B for 10:00-10:30."""
-    r = Room()
+    r = Room(date(2026, 9, 15))
     a = r.request("A", "09:00", "10:00", buffer=10)
     mv = r.request_move(a.id, "10:30")
     r.request("B", "10:00", "10:30")
