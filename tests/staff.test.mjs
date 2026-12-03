@@ -82,3 +82,22 @@ test('staff: backup rejects duplicate IDs, overlapping confirmations and broken 
  const broken=structuredClone(m.contexts);broken[`${room}|${date}`][1].linkedBookingId='missing';assert.throws(()=>validateBackup(broken));
  const conflict=structuredClone(m.contexts);conflict[`${room}|${date}`][2].status='CONFIRMED';assert.throws(()=>validateBackup(conflict));
 });
+
+test('staff: backup rejects impossible lifecycle timestamps and incomplete completions',()=>{
+ const m=new StaffManager(),a=m.create(fields(),now('08:00'));m.checkIn(a.id,now('09:00'));m.checkOut(a.id,now('09:20'));m.finishCleaning(a.id,now('09:30'));
+ assert.doesNotThrow(()=>validateBackup(m.contexts));
+ for(const change of [
+   {actualStartAt:stamp(date,'08:59')}, {actualEndAt:stamp(date,'08:59')},
+   {actualReadyAt:stamp(date,'09:21')}, {cleanedAt:stamp(date,'09:29')},
+   {actualEndAt:undefined}, {cleanedAt:undefined}, {status:'ACTIVE'},
+   {history:[{action:'Check out',at:1e20}]},
+ ]){
+   const copy=structuredClone(m.contexts);Object.assign(copy[`${room}|${date}`][0],change);
+   assert.throws(()=>validateBackup(copy));
+ }
+});
+
+test('staff: backup rejects duplicate pending moves for one original',()=>{
+ const m=scenario(),copy=structuredClone(m.contexts),rows=copy[`${room}|${date}`];
+ rows.push({...rows[1],id:'another-move'});assert.throws(()=>validateBackup(copy),/multiple pending moves/);
+});

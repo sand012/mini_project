@@ -17,9 +17,9 @@ function persist(){
   if(latest!==baseline)throw new Error('The schedule changed in another tab. Reload before making changes.');
   const serialized=JSON.stringify(manager.contexts);localStorage.setItem(storageKey,serialized);baseline=serialized;
 }
-function transact(fn,message){
+function transact(fn,message,recover=false){
   const before=structuredClone(manager.contexts);
-  try{if(storageFault)throw new Error('Saved data could not be loaded. Reload or switch workspace before making changes.');fn(clock());persist();render();notice(message);return true;}
+  try{if(storageFault&&!recover)throw new Error('Saved data could not be loaded. Reload, import a valid backup, or switch workspace before making changes.');fn(clock());persist();storageFault=false;$('booking-form').inert=false;render();notice(message);return true;}
   catch(e){manager=new StaffManager(before);notice(e.message,true);return false;}
 }
 function seedScenario(){
@@ -35,10 +35,17 @@ function seedScenario(){
   (manager.contexts[manager.key(ROOM,SCENARIO_DATE)] ||= []).push(...sample.map(r=>({...r,scenarioId:tag})));
 }
 function loadWorkspace(key){
-  const raw=localStorage.getItem(key), next=new StaffManager(validateBackup(JSON.parse(raw||'{}')));
-  manager=next;baseline=raw;storageKey=key;storageFault=false;
-  if(key===SCENARIO_STORAGE){seedScenario();persist();}
-  $('booking-form').inert=false;
+  const previous={manager,baseline,storageKey,storageFault},raw=localStorage.getItem(key);
+  try{
+    const next=new StaffManager(validateBackup(JSON.parse(raw||'{}')));
+    manager=next;baseline=raw;storageKey=key;
+    if(key===SCENARIO_STORAGE){seedScenario();persist();}
+    storageFault=false;$('booking-form').inert=false;
+  }catch(e){
+    ({manager,baseline,storageKey,storageFault}=previous);
+    if(key===storageKey){baseline=raw;storageFault=true;$('booking-form').inert=true;}
+    throw e;
+  }
 }
 try{loadWorkspace(SCENARIO_STORAGE);}
 catch(e){storageFault=true;notice(`Could not read or save schedules: ${e.message} Check your backup before continuing.`,true);$('booking-form').inert=true;}
@@ -169,9 +176,10 @@ $('open-scenario').onclick=()=>{try{loadWorkspace(SCENARIO_STORAGE);live=false;$
 $('booking-search').addEventListener('input',()=>renderList(clock()));$('status-filter').addEventListener('change',()=>renderList(clock()));
 $('export-data').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({version:2,contexts:manager.contexts},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=storageKey===SCENARIO_STORAGE?'studyroom-scenario.json':'studyroom-schedules.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 $('import-data').onchange=async event=>{
-  try{const file=event.target.files[0];if(!file)return;if(file.size>5_000_000)throw new Error('Backup exceeds 5 MB.');const data=JSON.parse(await file.text());if(![1,2].includes(data.version))throw new Error('Invalid backup format.');validateBackup(data.contexts);if(!window.confirm('Replace schedules in the current workspace with this backup? Export a backup first if you need to keep them.'))return;transact(()=>{manager=new StaffManager(data.contexts);},'Backup imported into the current workspace.');}
+  const targetWorkspace=storageKey;
+  try{const file=event.target.files[0];if(!file)return;if(file.size>5_000_000)throw new Error('Backup exceeds 5 MB.');const data=JSON.parse(await file.text());if(storageKey!==targetWorkspace)throw new Error('The workspace changed while reading the backup. Select the file again.');if(![1,2].includes(data.version))throw new Error('Invalid backup format.');validateBackup(data.contexts);if(!window.confirm('Replace schedules in the current workspace with this backup? Export a backup first if you need to keep them.'))return;transact(()=>{manager=new StaffManager(data.contexts);},'Backup imported into the current workspace.',true);}
   catch(e){notice(e.message,true);}finally{event.target.value='';}
 };
-window.addEventListener('storage',event=>{if(event.key===storageKey){try{manager=new StaffManager(validateBackup(JSON.parse(event.newValue||'{}')));baseline=event.newValue;render();notice('Schedule updated from another staff tab.');}catch{storageFault=true;notice('Data from another tab is invalid. Reload the page.',true);}}});
+window.addEventListener('storage',event=>{if(event.key===storageKey){try{manager=new StaffManager(validateBackup(JSON.parse(event.newValue||'{}')));baseline=event.newValue;storageFault=false;$('booking-form').inert=false;render();notice('Schedule updated from another staff tab.');}catch{storageFault=true;$('booking-form').inert=true;notice('Data from another tab is invalid. Reload the page.',true);}}});
 setInterval(()=>{if(live){const n=localClock();$('date-input').value=n.date;$('check-time').value=n.time;}render();},30000);
 defaultTimes();render();

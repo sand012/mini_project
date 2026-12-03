@@ -1,6 +1,6 @@
 """Run the member 4 demo: python -m CT_Project.src.main.
 
-Demo records stand in for the unfinished models of members 1–3.
+Fixture records demonstrate the availability helpers independently of the models.
 The scenario specifies 15 September but no year; 2026 is sample data.
 """
 

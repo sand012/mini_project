@@ -57,6 +57,19 @@ class TestBooking(unittest.TestCase):
         self.assertEqual(r.get(3).status, CONFLICT)
         self.assertEqual(r.get(3).note, "room busy until 10:10")
 
+    def test_duplicate_pending_move_is_rejected(self):
+        r, a, mv = setup()
+        with self.assertRaises(ValueError):
+            r.request_move(a.id, "12:00")
+        self.assertEqual(len(r.bookings), 3)
+
+    def test_move_cannot_replace_an_obsolete_original(self):
+        r, a, mv = setup()
+        a.status = REPLACED
+        with self.assertRaises(ValueError):
+            r.decide_move(mv.id, True)
+        self.assertEqual(mv.status, PENDING)
+
     def test_chained_bookings_with_buffer(self):
         r = Room(date(2026, 9, 15))
         r.request("A", "09:00", "10:00", buffer=10)

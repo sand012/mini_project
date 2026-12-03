@@ -125,15 +125,28 @@ export function validateBackup(contexts) {
     for(const r of records){
       if(!r||typeof r.id!=='string'||!/^[a-zA-Z0-9-]+$/.test(r.id)||ids.has(r.id)||!Object.hasOwn(LABELS,r.status))throw new Error('Invalid booking ID or status.');
       validateInput({...r,room:ROOMS[0],date});ids.add(r.id);
-      for(const field of ['actualStartAt','actualEndAt','actualReadyAt','cleanedAt'])if(r[field]!==undefined&&(!Number.isFinite(r[field])||r[field]<=0))throw new Error('Invalid actual time.');
+      const validInstant = value => Number.isFinite(value) && Number.isFinite(new Date(value).getTime()) && value > 0;
+      for(const field of ['actualStartAt','actualEndAt','actualReadyAt','cleanedAt'])if(r[field]!==undefined&&!validInstant(r[field]))throw new Error('Invalid actual time.');
+      if(r.actualStartAt!==undefined&&(r.actualStartAt<stamp(date,r.start)||r.actualStartAt>=stamp(date,r.end)))throw new Error('Check-in must be within the booked interval.');
+      if(r.actualEndAt!==undefined&&(!r.actualStartAt||r.actualEndAt<r.actualStartAt))throw new Error('Checkout must follow check-in.');
+      if(r.actualReadyAt!==undefined&&(!r.actualEndAt||r.actualReadyAt!==r.actualEndAt+r.cleanup*60000))throw new Error('Invalid cleanup completion time.');
+      if(r.cleanedAt!==undefined&&(!r.actualReadyAt||r.cleanedAt<r.actualReadyAt))throw new Error('Cleanup was confirmed before its minimum duration.');
       if(r.status==='ACTIVE'&&!r.actualStartAt)throw new Error('An active booking is missing its check-in time.');
+      if(r.status==='ACTIVE'&&(r.actualEndAt!==undefined||r.actualReadyAt!==undefined||r.cleanedAt!==undefined))throw new Error('An active booking cannot already be checked out.');
       if(r.status==='CLEANING'&&(!r.actualStartAt||!r.actualEndAt||!r.actualReadyAt||r.actualEndAt<r.actualStartAt||r.actualReadyAt!==r.actualEndAt+r.cleanup*60000))throw new Error('Invalid cleanup data.');
+      if(r.status==='CLEANING'&&r.cleanedAt!==undefined)throw new Error('Cleanup is already complete.');
+      if(r.status==='COMPLETED'&&(!r.actualStartAt||!r.actualEndAt||!r.actualReadyAt||(r.cleanup>0&&!r.cleanedAt)))throw new Error('A completed booking is missing its checkout or cleanup data.');
       if(['ACTIVE','CLEANING'].includes(r.status)){if(liveRooms.has(room))throw new Error('A room cannot have multiple active groups or cleanup sessions.');liveRooms.add(room);}
-      if(r.history!==undefined&&(!Array.isArray(r.history)||r.history.some(h=>!h||typeof h.action!=='string'||!Number.isFinite(h.at))))throw new Error('Invalid activity history.');
+      if(r.history!==undefined&&(!Array.isArray(r.history)||r.history.some(h=>!h||typeof h.action!=='string'||!validInstant(h.at))))throw new Error('Invalid activity history.');
     }
     const confirmed=records.filter(r=>['CONFIRMED','ACTIVE'].includes(r.status));
     for(let i=0;i<confirmed.length;i++)for(let j=i+1;j<confirmed.length;j++)if(intersect(plannedSpan(date,confirmed[i]),plannedSpan(date,confirmed[j])))throw new Error('Backup contains overlapping confirmed bookings.');
     for(const r of records)if(r.status==='PENDING'&&(!r.linkedBookingId||!records.some(b=>b.id===r.linkedBookingId&&b.status==='CONFIRMED')))throw new Error('A pending move is missing a valid original booking.');
+    const pendingOriginals=new Set();
+    for(const r of records.filter(r=>r.status==='PENDING')){
+      if(pendingOriginals.has(r.linkedBookingId))throw new Error('A booking cannot have multiple pending moves.');
+      pendingOriginals.add(r.linkedBookingId);
+    }
   }
   return contexts;
 }

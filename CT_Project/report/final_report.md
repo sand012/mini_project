@@ -2,6 +2,8 @@
 
 Report assembled so far: member 4's sections 7, 8, and Appendix are included. Sections 1–6 await content from members 1–3; the source comments below indicate where that content belongs.
 
+Current implementation note: the repository now also includes an English staff web app with browser storage and check-in/checkout/cleanup management. The datetime `BookingLog` model has been integrated with member 4's helpers and has three integration tests. The minute-based `Room` engine remains a separate API. The technical discussion below covers the datetime availability component; sections 1–6 and the flowcharts still need authoring before this is a complete submission. Former `report/sections/` source files are absent from the current working tree.
+
 ## 1. Team Members and Task Allocation
 
 <!-- Source: sections/member1_problem_abstraction.md -->
@@ -68,7 +70,7 @@ In `src/booking.py`, `BookingView` and `PendingMoveView` describe the minimum re
 
 Occupied intervals follow the half-open convention `[start, ready_time)`: the room is occupied at the start and available at the end. All timestamps in a schedule must follow the same timezone convention. The model layer is expected to validate `start < end <= ready_time`.
 
-For integration, members 1–2 must supply these attributes or an adapter, and member 3 must align the move-request structure with `PendingMoveView`. An unconfirmed proposed booking must not be included alongside its original booking in the effective list.
+The datetime `Booking` model supplies these attributes, including `requested_start` for pending move display. `BookingLog` records and confirms requests, but callers remain responsible for selecting effective bookings and resolving move decisions. An unconfirmed proposed booking must not be included alongside its original booking in the effective list.
 
 ### 7.3. Implemented Functions
 
@@ -116,16 +118,16 @@ Member 4 implements room readiness, gap searching, alternative-slot replies, and
 
 Computational thinking is demonstrated by decomposing availability, slot searching, replies, and display into separate functions; abstracting bookings as occupied intervals; and applying one interval-scanning algorithm across different schedules.
 
-The component currently runs independently with sample data. The booking models, statuses, and move decisions from members 1–3 still need integration before the full application can be considered complete. Persistent storage, a graphical interface, opening-hour restrictions, and concurrent staff confirmations are outside the current implementation. Suggested slots must be checked against the current schedule before confirmation.
+The datetime component runs with sample data and is integrated with `BookingLog` for model/display compatibility. It does not enforce opening hours, persist data, or decide moves. Separately, the minute-based Python engine enforces operating rules, and the root web app provides a graphical interface, browser storage, and staff lifecycle actions. The Python APIs remain separate, and no shared staff database is implemented. Suggested slots must be checked against the current schedule before confirmation.
 
 ## Appendix
 
 ### A. Member 4 Files
 
-- `src/booking.py`: two data interfaces and five availability/display functions.
+- `src/booking.py`: the datetime booking model, booking log, two data interfaces, and five availability/display functions.
 - `src/main.py`: the A/B scenario demo using `DemoBooking` and `DemoPendingMove`.
 - `tests/test_member4.py`: independent tests using the standard-library `unittest` module.
-- `report/sections/member4_application_conclusion.md`: member 4's report sections.
+- `tests/test_member1_member4_integration.py`: compatibility checks between the datetime model and availability/display functions.
 - `report/final_report.md`: the assembled report so far; sections awaiting source content from members 1–3 remain pending.
 
 ### B. Running from the Repository Root
@@ -149,7 +151,7 @@ On systems using the `python` command, replace `py -3` with `python`. The `-X ut
 
 ### D. Final Report Assembly
 
-Members 1–3 complete their files in `report/sections/`. Match the placeholders for sections 1–6, including subsections 5.1–5.3, in `final_report.md` to their annotated sources and insert the content in numerical order. Sections 7, 8, and the Appendix have already been copied from this file. Keep the corresponding assembled sections updated, add diagrams and illustrations, and run integration tests before submission.
+Complete sections 1–6, including subsections 5.1–5.3, directly in this report. The source comments identify the former division of work; those section files are no longer present. Sections 7, 8, and the Appendix describe the availability component. Add the current web workflows, team details, flowcharts, and illustrations, and rerun the documented test suites before submission.
 
 ### E. Integration Notes
 

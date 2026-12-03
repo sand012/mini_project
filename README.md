@@ -1,4 +1,4 @@
-# Mini Project — Booking a Group Study Room
+﻿# Mini Project — Booking a Group Study Room
 
 ## Web app
 
@@ -30,6 +30,8 @@ StudyRoom is an English-language web application for library staff managing **on
    npm start
    ```
 
+   On Windows PowerShell, use `npm.cmd` in place of `npm` if script execution is disabled.
+
 4. Open **[http://localhost:5173](http://localhost:5173)** in a browser. Keep the terminal running while using the app. Press **Ctrl+C** in the terminal to stop the server.
 
 To run the app again after the first setup, open a terminal in the project root and run `npm start`. After changing application files, run `npm run build` again and refresh the browser.
@@ -56,7 +58,7 @@ From the project root, run:
 npm test
 ```
 
-The 28 automated tests cover the original booking rules, the September scenario, operating hours, cancellation, check-in, checkout, cleanup, and backup validation.
+The 32 automated tests cover the original booking rules, the September scenario, operating hours, cancellation, check-in, checkout, cleanup, backup validation, and workspace recovery.
 
 ### Storage and operating rules
 
@@ -66,90 +68,137 @@ The 28 automated tests cover the original booking rules, the September scenario,
 - Use **Export backup** and **Import backup** to save or restore the workspace currently open.
 - The app is served locally; it does not need a hosting deployment. The optional Google font requires an internet connection and falls back to system fonts when unavailable.
 
-See [WEB_APP.md](WEB_APP.md) for implementation details. The original Python project and reports are retained in [CT_Project](CT_Project/).
+The browser entry point is [src/app.js](src/app.js); staff workflows are implemented in [src/staff.js](src/staff.js), using the rules in [src/booking.js](src/booking.js). The original Python project and reports are retained in [CT_Project](CT_Project/).
 
-## Original Python project and report
+## Python Project and Report
 
-Apply computational thinking to design a group study room booking workflow for a library.
+A computational thinking project for managing **one library group study room**. The Python implementation tracks effective bookings, cleanup time, conflicting requests, and pending booking moves so staff can see when the room is ready for the next group.
 
-Full problem statement and task allocation for four members: [CT_Project/README.md](CT_Project/README.md).
+### Requirements
 
-## Directory Structure
+- Python 3.9 or later; standard library only.
+- Git, if cloning the repository.
+
+No third-party packages, API keys, database setup, or environment files are required. The Python components provide command-line demos and tests alongside the web app described above.
+
+### Run Locally
+
+Clone the repository and enter its root directory:
+
+```sh
+git clone https://github.com/sand012/mini_project.git
+cd mini_project
+```
+
+Alternatively, download and extract the ZIP from GitHub, then open a terminal in the folder containing this README.
+
+Run the booking engine demo:
+
+```sh
+python -X utf8 -m CT_Project.booking
+```
+
+This prints three independent versions of the September scenario: the move is pending, approved, or rejected.
+
+Run the availability and staff-reply demo:
+
+```sh
+python -X utf8 -m CT_Project.src.main
+```
+
+This displays Group A's effective booking, its pending move, the cleanup completion time, and an alternative interval for Group B using fixture records.
+
+On Windows, replace `python` with `py -3` if needed. Run all commands from the repository root. The `-X utf8` option ensures consistent display of Unicode punctuation.
+
+### September 15 Scenario
+
+The examples use **15 September 2026**, with **09:30** as the booking engine's status-board time. The original problem specifies September 15 without a year; 2026 is sample data.
+
+- **Group A:** confirmed from 09:00 to 10:00, with 10 minutes of projector cleanup. Its occupied interval is **[09:00, 10:10)**.
+- **Group A's move request:** 10:30 to 11:30, awaiting a staff decision. The original booking stays effective while the move is pending.
+- **Group B:** requests 10:00 to 10:30, conflicting with A's cleanup.
+
+In the booking engine, approving A's move replaces its original booking, confirms the move, and automatically rechecks conflicting requests. B then becomes confirmed for 10:00–10:30. Rejecting the move preserves A's original booking and B's conflict.
+
+In the separate availability demo, only A's original booking is supplied as effective. The earliest alternative for B's 30-minute request is **10:10–10:40**. This is a suggestion requiring confirmation; the pending move does not reserve 10:30.
+
+### Implementation and Rules
+
+The repository currently contains two separate Python APIs:
+
+| Component | Responsibilities | Constraints |
+| --- | --- | --- |
+| [CT_Project/booking.py](CT_Project/booking.py) | Minute-based `Room` engine: booking requests, conflict checks, pending moves, staff decisions, conflict rechecks, and status boards | One room per day; Monday–Saturday, 07:00–17:00; booking and cleanup must finish by closing |
+| [CT_Project/src/booking.py](CT_Project/src/booking.py) | Datetime-based `Booking` and `BookingLog`, status definitions, readiness, gap searching, suggested replies, and display | Callers supply effective bookings and pending moves separately; availability helpers do not enforce opening hours or decide moves |
+
+Both APIs represent occupied time as a half-open interval including cleanup. A new booking may begin exactly when the previous occupied interval ends. Cleanup defaults to zero and is specific to each booking.
+
+In the `Room` engine, only `CONFIRMED` bookings block time. Pending moves leave the original booking in effect until approved. Requests that overlap confirmed occupied time receive `CONFLICT` status.
+
+The datetime `BookingLog` records pending requests and explicitly confirms them through `add_confirmed()`. That method validates status transitions but does not check schedule conflicts. Its model is covered by integration tests with the availability/display functions; the two APIs are not yet unified.
+
+The Python components hold booking data in memory and do not provide persistent storage, a graphical interface, or concurrent staff access. The web app separately stores schedules in the current browser.
+
+### Tests
+
+Run both test suites from the repository root:
+
+```sh
+python -m unittest discover -s CT_Project -p test_booking.py -v
+python -m unittest discover -s CT_Project/tests -v
+```
+
+On Windows, `py -3` can replace `python`.
+
+The current suites contain **48 tests**:
+
+| Test file | Tests | Coverage |
+| --- | --- | --- |
+| `CT_Project/test_booking.py` | 31 | Booking engine, cleanup boundaries, pending moves, approval/rejection, conflict rechecks, operating hours, and closed days |
+| `CT_Project/tests/test_member4.py` | 14 | Readiness, gap searching, replies, occupied boundaries, overnight intervals, invalid inputs, and pending-move display |
+| `CT_Project/tests/test_member1_member4_integration.py` | 3 | Datetime booking model with availability/display functions, pending moves, and confirmation guards |
+
+## Repository Structure
 
 ```text
 mini_project/
 ├── .gitignore
 ├── README.md
 ├── package.json                        # Web app commands and dependencies
-├── package-lock.json                   # Reproducible dependency installation
-├── index.html                          # English staff interface
-├── staff.css                           # Application styling
-├── styles.input.css                    # Tailwind input
-├── tailwind.config.cjs                 # Design tokens
+├── package-lock.json
+├── index.html                          # Staff interface
+├── staff.css
+├── styles.input.css
+├── tailwind.config.cjs
 ├── src/                                # Browser app and booking logic
-├── scripts/                            # Build and localhost server
-├── tests/                              # JavaScript business-rule tests
-├── WEB_APP.md                          # Web app implementation notes
+├── scripts/                            # Build and local server
+├── tests/                              # JavaScript tests
 └── CT_Project/
-    ├── README.md                         # Problem statement and task allocation
+    ├── README.md                         # Original scenario and team allocation
+    ├── booking.py                        # Minute-based booking engine and demo
+    ├── test_booking.py                   # Booking engine tests
     ├── src/
     │   ├── __init__.py
-    │   ├── booking.py                    # Booking data interfaces and workflow
-    │   └── main.py                       # Entry point and scenario demo
+    │   ├── booking.py                    # Datetime model and availability helpers
+    │   └── main.py                       # Availability and staff-reply demo
     ├── data/
-    │   └── .gitkeep                      # Sample booking data
+    │   └── .gitkeep                      # Placeholder for sample data
     ├── tests/
     │   ├── .gitkeep
-    │   └── test_member4.py               # Availability, reply, and board tests
+    │   ├── test_member4.py
+    │   └── test_member1_member4_integration.py
     └── report/
-        ├── final_report.md               # Member 4 included; awaiting members 1–3
-        ├── sections/
-        │   ├── member1_problem_abstraction.md
-        │   ├── member2_decomposition_patterns.md
-        │   ├── member3_rules_flowcharts.md
-        │   └── member4_application_conclusion.md
+        ├── final_report.md               # Partially assembled report
         ├── flowcharts/
-        │   └── .gitkeep                  # Algorithm and user flowcharts
+        │   └── .gitkeep                  # Placeholder for flowcharts
         └── figures/
-            └── .gitkeep                  # Timelines, illustrations, and output
+            └── .gitkeep                  # Placeholder for illustrations
 ```
 
-## Work Allocation
+## Team Allocation and Report
 
-| Member | Code in `CT_Project/src/booking.py` | Report sections |
-| --- | --- | --- |
-| 1 | `Booking`, status constants, `request()`, `add_confirmed()` | [Problem & Abstraction](CT_Project/report/sections/member1_problem_abstraction.md) |
-| 2 | `Booking.occupied`, `overlap()`, `_conflicts()` | [Decomposition & Patterns](CT_Project/report/sections/member2_decomposition_patterns.md) |
-| 3 | `request_move()`, `_what_if_pool()`, `_evaluate()`, `decide_move()` | [Rules & Flowcharts](CT_Project/report/sections/member3_rules_flowcharts.md) |
-| 4 | `ready_time()`, `free_until()`, `next_free()`, `_offer()`, `board()` | [Application & Conclusion](CT_Project/report/sections/member4_application_conclusion.md) |
+See [CT_Project/README.md](CT_Project/README.md) for the original problem and the planned four-member allocation. That allocation describes the intended division of work; use the implementation table above to locate the current APIs.
 
-## Using the Structure
+The [final report](CT_Project/report/final_report.md) currently includes member 4's application, conclusion, and appendix. Sections 1–6 remain incomplete. Some report references describe an earlier project layout, including member section files that are no longer present; the report still needs reconciliation with the current source code.
 
-- Implement booking logic in `CT_Project/src/booking.py` and the scenario demo in `CT_Project/src/main.py`.
-- Store sample data in `CT_Project/data/` and tests in `CT_Project/tests/`.
-- Each member writes in the corresponding file under `report/sections/`.
-- Store flowcharts in `report/flowcharts/` and illustrations in `report/figures/`.
-- Member 4 assembles the report in `report/final_report.md`.
-
-## Running the Member 4 Component
-
-The member 4 component includes working logic, a demo, and 14 independent tests. The demo uses sample records in place of the models from members 1–3. The full application requires integration tests after the remaining components are merged.
-
-Run from the repository root with Python 3.9 or later. No external dependencies are required:
-
-```powershell
-py -3 -X utf8 -m CT_Project.src.main
-py -3 -m unittest discover -s CT_Project/tests -v
-```
-
-On systems using the `python` command, replace `py -3` with `python`.
-
-Demo result: Group A's 09:00–10:00 booking remains effective while its move to 10:30 is pending. The room is ready at 10:10 after cleanup. Group B is offered 10:10–10:40 instead of 10:00–10:30.
-
-Data interfaces and integration limitations are documented in the [member 4 report](CT_Project/report/sections/member4_application_conclusion.md).
-
-## Working on Separate Branches
-
-The merged datetime model now exposes `group`, `occupied`, and `requested_start` so member 1 records can be passed to member 4 functions. Three integration tests cover cleanup, pending-move display, and preservation of confirmation guards. The minute-based `Room` engine in `CT_Project/booking.py` remains a separate API with its own operating-hour rules; its records must not be passed directly to the datetime functions.
-
-Member 4 works on `member4/reply-and-board`. Each member works on a separate branch. Before merging into the shared branch, align the data interfaces in `booking.py`, resolve conflicts, and rerun tests. Member 4 receives effective bookings with statuses already resolved by members 1–3, plus a separate list of pending move requests.
+Store sample data in `CT_Project/data/`, flowcharts in `CT_Project/report/flowcharts/`, and illustrations in `CT_Project/report/figures/`. Update the assembled report as the remaining work is completed.

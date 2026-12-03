@@ -116,6 +116,8 @@ class Room:
         old = self.get(bid)
         if old.status != CONFIRMED:
             raise ValueError("only a CONFIRMED booking can be moved")
+        if any(b.status == PENDING and b.replaces == bid for b in self.bookings):
+            raise ValueError("this booking already has a pending move")
         s = t(new_start)
         self.validate_booking(s, s + old.end - old.start, old.buffer)
         return self._add(old.group, new_start, f(s + old.end - old.start),
@@ -130,6 +132,8 @@ class Room:
         if req.status != PENDING or req.replaces is None:
             raise ValueError("booking %d is not a pending move" % bid)
         if approve:
+            if self.get(req.replaces).status != CONFIRMED:
+                raise ValueError("the original booking is no longer confirmed")
             self.validate_booking(req.start, req.end, req.buffer)
             hit = self.blockers(req.occupied, ignore=req.replaces)
             if hit:
